@@ -1,0 +1,14 @@
+{
+  "targetDirectory": ".",
+  "dryRun": true,
+  "scripts": [
+    {
+      "name": "Delete non-PDF reports",
+      "matchers": [
+        { "matcherRule": "nameContains", "param": "RAPORT" },
+        { "matcherRule": "extensionIsNot", "param": "pdf" }
+      ],
+      "action": { "actionName": "delete" }
+    }
+  ]
+}

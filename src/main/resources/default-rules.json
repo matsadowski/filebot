@@ -1,0 +1,43 @@
+{
+  "targetDirectory": ".",
+  "dryRun": true,
+  "scripts": [
+    {
+      "name": "Delete non-PDF reports",
+      "matchers": [
+        {
+          "matcherRule": "nameContains",
+          "param": "RAPORT"
+        },
+        {
+          "matcherRule": "extensionIsNot",
+          "param": "pdf"
+        }
+      ],
+      "action": {
+        "actionName": "delete"
+      }
+    },
+    {
+      "name": "Move old photos to MY_ALBUM_2022",
+      "matchers": [
+        {
+          "matcherRule": "nameContains",
+          "param": "IMG"
+        },
+        {
+          "matcherRule": "modifiedDateLessThen",
+          "param": "20221231"
+        },
+        {
+          "matcherRule": "modifiedDateGreaterThen",
+          "param": "20200101"
+        }
+      ],
+      "action": {
+        "actionName": "moveTo",
+        "actionParam": "MY_ALBUM_2022"
+      }
+    }
+  ]
+}
