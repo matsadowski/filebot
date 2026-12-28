@@ -1,0 +1,32 @@
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: filebot-json-logs
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: filebot-service
+          app: filebot-service
+          __path__: /var/log/filebot/*.log
+    pipeline_stages:
+      - json:
+          expressions:
+            timestamp: '"@timestamp"'
+            level: level
+            logger: logger_name
+            thread: thread_name
+            message: message
+      - labels:
+          level:
+      - timestamp:
+          source: timestamp
+          format: RFC3339Nano

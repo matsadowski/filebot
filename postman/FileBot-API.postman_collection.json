@@ -1,0 +1,593 @@
+{
+  "info": {
+    "name": "FileBot Spring Boot API",
+    "description": "Kolekcja testów Postman dla aplikacji FileBot (Spring Boot 3.4, Actuator, Prometheus, Grafana). Uruchamiana sekwencyjnie w Collection Runner lub Newman.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" }
+  ],
+  "item": [
+    {
+      "name": "01 - Health & Monitoring",
+      "item": [
+        {
+          "name": "Actuator Health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Application status is UP', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql('UP');",
+                  "});",
+                  "pm.test('Response time is below 1000ms', function () { pm.expect(pm.response.responseTime).to.be.below(1000); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/health"
+          }
+        },
+        {
+          "name": "Prometheus Metrics",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Exposes JVM memory metrics', function () { pm.expect(pm.response.text()).to.include('jvm_memory_used_bytes'); });",
+                  "pm.test('Exposes FileBot workspace gauge', function () { pm.expect(pm.response.text()).to.include('filebot_workspace_files_count'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/prometheus"
+          }
+        },
+        {
+          "name": "API Info",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('Supports all 5 matcher rules', function () {",
+                  "    pm.expect(body.supportedMatcherRules).to.have.members(['extensionIsNot', 'extensionIs', 'modifiedDateGreaterThen', 'modifiedDateLessThen', 'nameContains']);",
+                  "});",
+                  "pm.test('Supports all 3 actions', function () {",
+                  "    pm.expect(body.supportedActions).to.have.members(['delete', 'moveTo', 'copyTo']);",
+                  "});",
+                  "pm.test('Date format is yyyyMMdd', function () {",
+                  "    pm.expect(body.dateFormat).to.eql('yyyyMMdd');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/info"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Workspace & Files Setup",
+      "item": [
+        {
+          "name": "Clear Workspace",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Workspace cleared', function () { pm.expect(pm.response.json().status).to.eql('cleared'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/files?all=true"
+          }
+        },
+        {
+          "name": "Seed Sample Files",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+                  "const files = pm.response.json();",
+                  "pm.test('Seeded 5 sample files', function () { pm.expect(files).to.be.an('array').with.lengthOf(5); });",
+                  "pm.test('Contains RAPORT_Q1.txt and IMG_VACATION_2021.jpg', function () {",
+                  "    const names = files.map(f => f.name);",
+                  "    pm.expect(names).to.include('RAPORT_Q1.txt');",
+                  "    pm.expect(names).to.include('IMG_VACATION_2021.jpg');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/files/seed"
+          }
+        },
+        {
+          "name": "Create Custom Photo File",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+                  "const file = pm.response.json();",
+                  "pm.test('File name and extension match', function () {",
+                  "    pm.expect(file.name).to.eql('IMG_CUSTOM_2021.jpg');",
+                  "    pm.expect(file.extension).to.eql('jpg');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"relativePath\": \"IMG_CUSTOM_2021.jpg\",\n  \"content\": \"sample-photo-payload\",\n  \"lastModified\": \"20210615\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/files"
+          }
+        },
+        {
+          "name": "List Workspace Files",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Workspace now has 6 files', function () {",
+                  "    pm.expect(pm.response.json()).to.be.an('array').with.lengthOf(6);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/files"
+          }
+        },
+        {
+          "name": "Get Default Rules",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Default rules contain 2 scripts', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.scripts).to.be.an('array').with.lengthOf(2);",
+                  "    pm.expect(body.dryRun).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/filebot/rules/default"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Rule Execution (Dry-Run & Live)",
+      "item": [
+        {
+          "name": "Execute Rules (Dry-Run)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('Dry-run mode respected', function () {",
+                  "    pm.expect(body.dryRun).to.eql(true);",
+                  "    pm.expect(body.actionsExecuted).to.eql(0);",
+                  "});",
+                  "pm.test('Scanned 6 files and matched 3', function () {",
+                  "    pm.expect(body.filesScanned).to.eql(6);",
+                  "    pm.expect(body.filesMatched).to.eql(3);",
+                  "    pm.expect(body.filesUnmatched).to.eql(3);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetDirectory\": \".\",\n  \"dryRun\": true,\n  \"scripts\": [\n    {\n      \"name\": \"Delete non-PDF reports\",\n      \"matchers\": [\n        { \"matcherRule\": \"nameContains\", \"param\": \"RAPORT\" },\n        { \"matcherRule\": \"extensionIsNot\", \"param\": \"pdf\" }\n      ],\n      \"action\": { \"actionName\": \"delete\" }\n    },\n    {\n      \"name\": \"Move old photos\",\n      \"matchers\": [\n        { \"matcherRule\": \"nameContains\", \"param\": \"IMG\" },\n        { \"matcherRule\": \"modifiedDateLessThen\", \"param\": \"20221231\" },\n        { \"matcherRule\": \"modifiedDateGreaterThen\", \"param\": \"20200101\" }\n      ],\n      \"action\": { \"actionName\": \"moveTo\", \"actionParam\": \"archive_2021\" }\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/filebot/execute"
+          }
+        },
+        {
+          "name": "Verify Files Untouched After Dry-Run",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('All 6 files still exist', function () {",
+                  "    pm.expect(pm.response.json()).to.have.lengthOf(6);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/files"
+          }
+        },
+        {
+          "name": "Execute CopyTo (Live)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('Copied 1 PDF report', function () {",
+                  "    pm.expect(body.dryRun).to.eql(false);",
+                  "    pm.expect(body.filesMatched).to.eql(1);",
+                  "    pm.expect(body.actionsExecuted).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetDirectory\": \".\",\n  \"dryRun\": false,\n  \"scripts\": [\n    {\n      \"name\": \"Backup PDF reports\",\n      \"matchers\": [\n        { \"matcherRule\": \"nameContains\", \"param\": \"RAPORT\" },\n        { \"matcherRule\": \"extensionIs\", \"param\": \"pdf\" }\n      ],\n      \"action\": { \"actionName\": \"copyTo\", \"actionParam\": \"backup_pdf\" }\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/filebot/execute"
+          }
+        },
+        {
+          "name": "Execute Delete & MoveTo (Live)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('Executed 3 live actions', function () {",
+                  "    pm.expect(body.filesMatched).to.eql(3);",
+                  "    pm.expect(body.actionsExecuted).to.eql(3);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetDirectory\": \".\",\n  \"dryRun\": false,\n  \"scripts\": [\n    {\n      \"name\": \"Delete non-PDF reports\",\n      \"matchers\": [\n        { \"matcherRule\": \"nameContains\", \"param\": \"RAPORT\" },\n        { \"matcherRule\": \"extensionIsNot\", \"param\": \"pdf\" }\n      ],\n      \"action\": { \"actionName\": \"delete\" }\n    },\n    {\n      \"name\": \"Move old photos\",\n      \"matchers\": [\n        { \"matcherRule\": \"nameContains\", \"param\": \"IMG\" },\n        { \"matcherRule\": \"modifiedDateLessThen\", \"param\": \"20221231\" },\n        { \"matcherRule\": \"modifiedDateGreaterThen\", \"param\": \"20200101\" }\n      ],\n      \"action\": { \"actionName\": \"moveTo\", \"actionParam\": \"archive_2021\" }\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/filebot/execute"
+          }
+        },
+        {
+          "name": "Verify Moved Files in archive_2021",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "const names = pm.response.json().map(f => f.name);",
+                  "pm.test('Both 2021 photos are in archive_2021', function () {",
+                  "    pm.expect(names).to.have.members(['IMG_CUSTOM_2021.jpg', 'IMG_VACATION_2021.jpg']);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/files?subDir=archive_2021"
+          }
+        },
+        {
+          "name": "Verify Copied PDF in backup_pdf",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "const names = pm.response.json().map(f => f.name);",
+                  "pm.test('RAPORT_FINAL.pdf exists in backup_pdf', function () {",
+                  "    pm.expect(names).to.eql(['RAPORT_FINAL.pdf']);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/files?subDir=backup_pdf"
+          }
+        },
+        {
+          "name": "Verify Remaining Root Files",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "const names = pm.response.json().map(f => f.name);",
+                  "pm.test('Only 3 untouched files remain in root', function () {",
+                  "    pm.expect(names).to.have.members(['IMG_RECENT_2025.jpg', 'RAPORT_FINAL.pdf', 'notes.md']);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/files"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Validation & Error Handling",
+      "item": [
+        {
+          "name": "Reject Unknown MatcherRule (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Mentions unknown matcherRule', function () { pm.expect(pm.response.json().message).to.include('Unknown matcherRule'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scripts\": [\n    {\n      \"name\": \"Bad matcher\",\n      \"matchers\": [{ \"matcherRule\": \"unknownRule\", \"param\": \"abc\" }],\n      \"action\": { \"actionName\": \"delete\" }\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/filebot/execute"
+          }
+        },
+        {
+          "name": "Reject Unknown ActionName (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Mentions unknown actionName', function () { pm.expect(pm.response.json().message).to.include('Unknown actionName'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scripts\": [\n    {\n      \"name\": \"Bad action\",\n      \"matchers\": [{ \"matcherRule\": \"nameContains\", \"param\": \"abc\" }],\n      \"action\": { \"actionName\": \"destroyAll\" }\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/filebot/execute"
+          }
+        },
+        {
+          "name": "Reject Path Traversal (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Blocks sandbox escape', function () { pm.expect(pm.response.json().message).to.include('sandbox'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetDirectory\": \"../../etc\",\n  \"scripts\": [\n    {\n      \"name\": \"Escape attempt\",\n      \"matchers\": [{ \"matcherRule\": \"nameContains\", \"param\": \"passwd\" }],\n      \"action\": { \"actionName\": \"delete\" }\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/filebot/execute"
+          }
+        },
+        {
+          "name": "Reject Invalid Date Format (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Mentions expected yyyyMMdd format', function () { pm.expect(pm.response.json().message).to.include('yyyyMMdd'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scripts\": [\n    {\n      \"name\": \"Bad date\",\n      \"matchers\": [{ \"matcherRule\": \"modifiedDateLessThen\", \"param\": \"2021-06-15\" }],\n      \"action\": { \"actionName\": \"delete\" }\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/filebot/execute"
+          }
+        },
+        {
+          "name": "Reject Empty Scripts List (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Returns fieldErrors for scripts', function () { pm.expect(pm.response.json().fieldErrors.scripts).to.be.a('string'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"scripts\": [] }"
+            },
+            "url": "{{baseUrl}}/api/v1/filebot/execute"
+          }
+        },
+        {
+          "name": "Missing Directory Returns 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/files?subDir=does_not_exist"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Metrics Check",
+      "item": [
+        {
+          "name": "Verify Custom FileBot Counters Incremented",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "const text = pm.response.text();",
+                  "pm.test('Tracks executions total', function () { pm.expect(text).to.include('filebot_executions_total'); });",
+                  "pm.test('Tracks actions total', function () { pm.expect(text).to.include('filebot_actions_total'); });",
+                  "pm.test('Tracks matcher evaluations', function () { pm.expect(text).to.include('filebot_matcher_evaluations_total'); });",
+                  "pm.test('Tracks API errors', function () { pm.expect(text).to.include('filebot_errors_total'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/prometheus"
+          }
+        }
+      ]
+    }
+  ]
+}
